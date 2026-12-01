@@ -1285,7 +1285,7 @@ function fmtSize(b) { return b < 1024 ? b + ' B' : (Math.round(b / 102.4) / 10) 
 function canOverlay() { try { return !!AndroidBridge.canOverlay(); } catch (e) { return false; } }
 /* ---------- 구글 드라이브(시트) 연결: 누구의 기록인지 이름 + 개인 코드로 구분 ---------- */
 var GS_SHEET = '엘리트 세일즈 그룹 · 출석부';   // 연결할 시트(고정)
-var GS_EXEC = '';   // 받는 창구(Apps Script 웹 앱) 주소 — 정해지면 여기에 넣으면 입력칸이 사라진다
+var GS_EXEC = 'https://script.google.com/macros/s/AKfycbzURdp7Z5i9HZv5KckmMr7WsKDthu9qNVe2U7CrsV5pVc-x_h4jVIBgwwcqFBYXH90w/exec';   // 받는 창구(Apps Script 웹 앱) 주소 — 정해지면 여기에 넣으면 입력칸이 사라진다
 var gsMsg = '', gsBusy = false, gsDraft = { url: '', code: '' }, gsBusySync = false;
 function gsOn() { return !!(S.gs && S.gs.url && S.gs.code && S.gs.ok); }
 function gsPost(body) {
