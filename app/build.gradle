@@ -6,8 +6,8 @@ android {
         applicationId "kr.elite.routine"
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName "0.13-pilot"
+        versionCode 14
+        versionName "0.14-pilot"
     }
     flavorDimensions 'who'
     productFlavors {
