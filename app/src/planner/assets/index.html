@@ -1258,8 +1258,8 @@ function fmtDT(t) { var d = new Date(t); return dstr(t) + ' ' + hm(t); }
 function fmtSize(b) { return b < 1024 ? b + ' B' : (Math.round(b / 102.4) / 10) + ' KB'; }
 function canOverlay() { try { return !!AndroidBridge.canOverlay(); } catch (e) { return false; } }
 /* ---------- 구글 드라이브(시트) 연결: 누구의 기록인지 이름 + 개인 코드로 구분 ---------- */
-var gsMsg = '', gsBusy = false, gsDraft = { name: '', url: '', code: '' }, gsBusySync = false;
-function gsOn() { return !!(S.gs && S.gs.url && S.gs.code && S.gs.name && S.gs.ok); }
+var gsMsg = '', gsBusy = false, gsDraft = { url: '', code: '' }, gsBusySync = false;
+function gsOn() { return !!(S.gs && S.gs.url && S.gs.code && S.gs.ok); }
 function gsPost(body) {
   var url = (S.gs && S.gs.url) || body.url;
   var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
@@ -1268,17 +1268,17 @@ function gsPost(body) {
 }
 function gsErr(t) {
   t = String(t || '');
-  if (t.indexOf('denied') === 0) return '개인 코드가 맞지 않아요. 관리자에게 받은 코드를 다시 확인해 주세요.';
-  if (t.indexOf('no-col') === 0) return '시트에서 내 이름 칸을 찾지 못했어요. 이름을 확인해 주세요.';
+  if (t.indexOf('denied') === 0) return '시트에서 이 코드를 찾지 못했어요. 코드를 다시 확인해 주세요.';
+  if (t.indexOf('no-col') === 0) return '시트에서 내 출석 칸을 찾지 못했어요. 코드 위치를 확인해 주세요.';
   if (t.indexOf('no-row') === 0) return '시트에 오늘 날짜 줄이 아직 없어요.';
   if (t.indexOf('no-tab') === 0) return '시트에서 출석부 탭을 찾지 못했어요.';
   return '연결하지 못했어요. 주소를 확인하고 인터넷 연결을 확인해 주세요.';
 }
 function gsConnect(d) {
   gsBusy = true; gsMsg = '연결을 확인하는 중이에요…'; render();
-  gsPost({ url: d.url, action: 'ping', code: d.code, name: d.name }).then(function (t) {
+  gsPost({ url: d.url, action: 'ping', code: d.code }).then(function (t) {
     gsBusy = false;
-    if (String(t).indexOf('ok') === 0) { S.gs = { url: d.url, name: d.name, code: d.code, ok: true, at: now(), pending: null }; gsMsg = '연결됐어요.'; save(); gsFlush(false); }
+    if (String(t).indexOf('ok') === 0) { S.gs = { url: d.url, name: String(t).split('|')[1] || '', code: d.code, ok: true, at: now(), pending: null }; gsMsg = '연결됐어요.'; save(); gsFlush(false); }
     else gsMsg = gsErr(t);
     render();
   }, function () { gsBusy = false; gsMsg = gsErr(''); render(); });
@@ -1291,7 +1291,7 @@ function gsAttend(t) {
 function gsFlush(manual) {
   if (!gsOn() || !S.gs.pending || gsBusySync) { if (manual && gsOn() && !S.gs.pending) { gsMsg = '보낼 새 기록이 없어요.'; render(); } return; }
   var pd = S.gs.pending; gsBusySync = true;
-  gsPost({ action: 'attend', code: S.gs.code, name: S.gs.name, date: pd.date, time: pd.time }).then(function (t) {
+  gsPost({ action: 'attend', code: S.gs.code, date: pd.date, time: pd.time }).then(function (t) {
     gsBusySync = false;
     if (String(t).indexOf('ok') === 0) { S.gs.pending = null; S.gs.at = now(); S.gs.err = ''; gsMsg = manual ? '시트에 반영했어요.' : ''; }
     else { S.gs.err = gsErr(t); gsMsg = manual ? S.gs.err : ''; }
@@ -1305,7 +1305,7 @@ function gsBar() {
 function driveCard() {
   var kv = function (k, v) { return '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>'; };
   var on = gsOn();
-  var st = kv('연결 상태', on ? '<span class="ok">연결됨</span>' : '<span class="late">연결 안 됨</span>') + kv('내 이름', on ? esc(S.gs.name) : '-') +
+  var st = kv('연결 상태', on ? '<span class="ok">연결됨</span>' : '<span class="late">연결 안 됨</span>') + kv('내 이름', on && S.gs.name ? esc(S.gs.name) : '-') +
     kv('마지막 동기화', on && S.gs.at ? fmtDT(S.gs.at) : '아직 없음');
   var body;
   if (on) {
@@ -1313,10 +1313,9 @@ function driveCard() {
       '<div style="margin-top:12px"><button class="btn" data-act="gs-sync"' + (gsBusySync ? ' disabled' : '') + '><span>지금 동기화</span></button></div>' +
       '<div style="margin-top:8px"><button class="btn ghost" data-act="gs-off"><span>연결 해제</span></button></div>';
   } else {
-    body = '<p class="note" style="margin:10px 0 0">이름과 관리자에게 받은 개인 코드로 누구의 기록인지 구분해요. 연결 주소도 관리자에게 받아 입력해 주세요.</p>' +
+    body = '<p class="note" style="margin:10px 0 0">시트에 적어 둔 내 개인 코드로 누구의 기록인지 구분해요. 코드와 연결 주소를 입력해 주세요.</p>' +
       '<form class="form" data-form="gs" style="margin-top:6px">' +
-      '<input type="text" name="name" data-act="gs-name" maxlength="20" placeholder="내 이름 (예: 임동건)" aria-label="내 이름" autocomplete="off" value="' + esc(gsDraft.name) + '">' +
-      '<input type="text" name="code" maxlength="40" placeholder="개인 코드" aria-label="개인 코드" autocomplete="off" value="' + esc(gsDraft.code) + '">' +
+      '<input type="text" name="code" data-act="gs-code" maxlength="40" placeholder="개인 코드" aria-label="개인 코드" autocomplete="off" value="' + esc(gsDraft.code) + '">' +
       '<input type="text" name="url" maxlength="300" placeholder="연결 주소 (https://script.google.com/…)" aria-label="연결 주소" autocomplete="off" inputmode="url" value="' + esc(gsDraft.url) + '">' +
       '<button class="btn" type="submit" style="grid-column:1 / -1"' + (gsBusy ? ' disabled' : '') + '><span>' + (gsBusy ? '확인하는 중…' : '구글 드라이브 연결하기') + '</span></button></form>';
   }
@@ -1743,7 +1742,7 @@ app.addEventListener('click', function (e) {
   if (act === 'act-stop') { runAct = null; render(); return; }
   if (act === 'act-done') { var gs = S[(ACTS[id] || {}).g || 'mental'], pv = gs.acts[id]; gs.acts[id] = { at: now(), n: (pv ? pv.n : 0) + 1 }; runAct = null; save(); render(); return; }
   if (act === 'lock-toggle') { S.lockShow = !S.lockShow; save(); try { AndroidBridge.setLockShow(S.lockShow); } catch (er) { } syncNotif(); render(); return; }
-  if (act === 'gs-goto') { focusPick = 'gs-name'; if (route() === 'settings') render(); else location.hash = '#settings'; return; }
+  if (act === 'gs-goto') { focusPick = 'gs-code'; if (route() === 'settings') render(); else location.hash = '#settings'; return; }
   if (act === 'gs-sync') { gsFlush(true); return; }
   if (act === 'gs-off') { S.gs = null; gsMsg = '연결을 해제했어요.'; save(); render(); return; }
   if (act === 'overlay-open') { try { AndroidBridge.openOverlaySettings(); } catch (er) { } return; }
@@ -1779,9 +1778,8 @@ app.addEventListener('submit', function (e) {
   var f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   var kind = f.getAttribute('data-form'), uid = 'u' + now().toString(36) + Math.floor(Math.random() * 1000);
   if (kind === 'gs') {
-    var gd = { name: f.elements.name.value.trim(), code: f.elements.code.value.trim(), url: f.elements.url.value.trim() };
+    var gd = { code: f.elements.code.value.trim(), url: f.elements.url.value.trim() };
     gsDraft = gd;
-    if (!gd.name) { gsMsg = '이름을 입력해 주세요.'; render(); return; }
     if (!gd.code) { gsMsg = '개인 코드를 입력해 주세요.'; render(); return; }
     if (!/^https:\/\/script\.google\.com\//.test(gd.url)) { gsMsg = '연결 주소는 https://script.google.com/ 으로 시작해야 해요.'; render(); return; }
     gsConnect(gd); return;
