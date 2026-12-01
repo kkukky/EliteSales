@@ -1284,6 +1284,8 @@ function fmtDT(t) { var d = new Date(t); return dstr(t) + ' ' + hm(t); }
 function fmtSize(b) { return b < 1024 ? b + ' B' : (Math.round(b / 102.4) / 10) + ' KB'; }
 function canOverlay() { try { return !!AndroidBridge.canOverlay(); } catch (e) { return false; } }
 /* ---------- 구글 드라이브(시트) 연결: 누구의 기록인지 이름 + 개인 코드로 구분 ---------- */
+var GS_SHEET = '엘리트 세일즈 그룹 · 출석부';   // 연결할 시트(고정)
+var GS_EXEC = '';   // 받는 창구(Apps Script 웹 앱) 주소 — 정해지면 여기에 넣으면 입력칸이 사라진다
 var gsMsg = '', gsBusy = false, gsDraft = { url: '', code: '' }, gsBusySync = false;
 function gsOn() { return !!(S.gs && S.gs.url && S.gs.code && S.gs.ok); }
 function gsPost(body) {
@@ -1331,7 +1333,7 @@ function gsBar() {
 function driveCard() {
   var kv = function (k, v) { return '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>'; };
   var on = gsOn();
-  var st = kv('연결 상태', on ? '<span class="ok">연결됨</span>' : '<span class="late">연결 안 됨</span>') + kv('내 이름', on && S.gs.name ? esc(S.gs.name) : '-') +
+  var st = kv('연결 시트', GS_SHEET) + kv('연결 상태', on ? '<span class="ok">연결됨</span>' : '<span class="late">연결 안 됨</span>') + kv('내 이름', on && S.gs.name ? esc(S.gs.name) : '-') +
     kv('마지막 동기화', on && S.gs.at ? fmtDT(S.gs.at) : '아직 없음');
   var body;
   if (on) {
@@ -1339,10 +1341,10 @@ function driveCard() {
       '<div style="margin-top:12px"><button class="btn" data-act="gs-sync"' + (gsBusySync ? ' disabled' : '') + '><span>지금 동기화</span></button></div>' +
       '<div style="margin-top:8px"><button class="btn ghost" data-act="gs-off"><span>연결 해제</span></button></div>';
   } else {
-    body = '<p class="note" style="margin:10px 0 0">시트에 적어 둔 내 개인 코드로 누구의 기록인지 구분해요. 코드와 연결 주소를 입력해 주세요.</p>' +
+    body = '<p class="note" style="margin:10px 0 0">시트에 적어 둔 내 개인 코드로 누구의 기록인지 구분해요. 코드를 입력해 주세요.' + (GS_EXEC ? '' : ' 연결 주소는 관리자에게 받아 입력해요.') + '</p>' +
       '<form class="form" data-form="gs" style="margin-top:6px">' +
       '<input type="text" name="code" data-act="gs-code" maxlength="40" placeholder="개인 코드" aria-label="개인 코드" autocomplete="off" value="' + esc(gsDraft.code) + '">' +
-      '<input type="text" name="url" maxlength="300" placeholder="연결 주소 (https://script.google.com/…)" aria-label="연결 주소" autocomplete="off" inputmode="url" value="' + esc(gsDraft.url) + '">' +
+      (GS_EXEC ? '' : '<input type="text" name="url" maxlength="300" placeholder="연결 주소 (https://script.google.com/…)" aria-label="연결 주소" autocomplete="off" inputmode="url" value="' + esc(gsDraft.url) + '">') +
       '<button class="btn" type="submit" style="grid-column:1 / -1"' + (gsBusy ? ' disabled' : '') + '><span>' + (gsBusy ? '확인하는 중…' : '구글 드라이브 연결하기') + '</span></button></form>';
   }
   return '<div class="card"><div class="ct">구글 드라이브 연결</div>' + st + body +
@@ -1804,7 +1806,7 @@ app.addEventListener('submit', function (e) {
   var f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
   var kind = f.getAttribute('data-form'), uid = 'u' + now().toString(36) + Math.floor(Math.random() * 1000);
   if (kind === 'gs') {
-    var gd = { code: f.elements.code.value.trim(), url: f.elements.url.value.trim() };
+    var gd = { code: f.elements.code.value.trim(), url: GS_EXEC || f.elements.url.value.trim() };
     gsDraft = gd;
     if (!gd.code) { gsMsg = '개인 코드를 입력해 주세요.'; render(); return; }
     if (!/^https:\/\/script\.google\.com\//.test(gd.url)) { gsMsg = '연결 주소는 https://script.google.com/ 으로 시작해야 해요.'; render(); return; }
